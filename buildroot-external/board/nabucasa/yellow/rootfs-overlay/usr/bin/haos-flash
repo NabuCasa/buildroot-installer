@@ -35,6 +35,15 @@ else
 	url="https://github.com/home-assistant/operating-system/releases/download/${version}/haos_yellow-${version}.img.xz"
 fi
 
+# Stable installs the full image (Core preinstalled). Without a full image
+# of this version, e.g. while it is still being built, the regular image is used.
+full="https://github.com/home-assistant/operating-system-full-images/releases/latest/download"
+if [ "$channel" = "https://version.home-assistant.io/stable.json" ] &&
+	image=$(curl --no-progress-meter -fL "${full}/SHA256SUMS" | grep -oE "haos_yellow-${version}-full-core-[0-9a-z.]+-stable-[0-9a-f]+\.img\.xz$")
+then
+	url="${full}/${image}"
+fi
+
 if [ -b /dev/mmcblk0 ] && [ $use_nvme -eq 0 ]
 then
 	echo "mmcblk0."
@@ -59,6 +68,7 @@ fi
 echo timer > /sys/class/leds/led2/trigger
 echo 100 > /sys/class/leds/led2/delay_on
 echo 100 > /sys/class/leds/led2/delay_off
+echo "Downloading ${url}"
 if curl --no-progress-meter -L "$url" | unxz --stdout | dd of=${device} bs=4M
 then
 	echo "Successfully installed Home Assistant OS, shutting down the system"
