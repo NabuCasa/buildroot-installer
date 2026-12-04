@@ -29,8 +29,8 @@ fi
 version=$(curl --no-progress-meter -L "${channel}" | jq -r '.hassos.yellow')
 echo -n "Installing Home Assitant OS ${version} to "
 
-if [ "$1" = "dev" ]; then
-	url="https://os-builds.home-assistant.io/${version}/haos_yellow-${version}.img.xz"
+if [ "$channel" = "https://version.home-assistant.io/dev.json" ]; then
+	url="https://os-artifacts.home-assistant.io/${version}/haos_yellow-${version}.img.xz"
 else
 	url="https://github.com/home-assistant/operating-system/releases/download/${version}/haos_yellow-${version}.img.xz"
 fi
