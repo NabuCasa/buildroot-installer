@@ -2,7 +2,6 @@
 
 support/scripts/genimage.sh -c $(dirname $0)/genimage.cfg
 
-rm -f "${BINARIES_DIR}/boot.img.xz"
-xz -5 -z "${BINARIES_DIR}/boot.img"
+xz -5 -z -f "${BINARIES_DIR}/boot.img" "${BINARIES_DIR}/boot-minimal.img"
 
 exit $?

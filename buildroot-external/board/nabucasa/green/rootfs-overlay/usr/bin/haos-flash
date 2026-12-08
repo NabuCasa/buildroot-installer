@@ -13,22 +13,35 @@ fi
 
 if [ "$1" = "dev" ]; then
 	echo "Getting latest Home Assistant OS version from channel dev..."
-	channel="https://version.home-assistant.io/dev.json"
+	channel=dev
 elif [ "$1" = "beta" ]; then
 	echo "Getting latest Home Assistant OS version from channel beta..."
-	channel="https://version.home-assistant.io/beta.json"
+	channel=beta
 else
 	echo "Getting latest Home Assistant OS version from channel stable..."
-	channel="https://version.home-assistant.io/stable.json"
+	channel=stable
 fi
 
-version=$(curl --no-progress-meter -L "${channel}" | jq -r '.hassos.green')
+version=$(curl --no-progress-meter -L "https://version.home-assistant.io/${channel}.json" | jq -r '.hassos.green')
 echo -n "Installing Home Assitant OS ${version} to "
 
-if [ "$1" = "dev" ]; then
+if [ "$channel" = "dev" ]; then
 	url="https://os-artifacts.home-assistant.io/${version}/haos_green-${version}.img.xz"
 else
 	url="https://github.com/home-assistant/operating-system/releases/download/${version}/haos_green-${version}.img.xz"
+fi
+
+# Stable installs the full image (Core preinstalled) unless the minimal
+# installer image asks for the landing page. Without a full image of this
+# version, e.g. while it is still being built, the regular image is used.
+if [ "$channel" = "stable" ] && ! grep -qwF haos.image=minimal /proc/cmdline &&
+	# Pin the latest release once, so a release published meanwhile cannot
+	# make the image download fail
+	full=$(curl --no-progress-meter -fIL -o /dev/null -w '%{url_effective}' \
+		https://github.com/home-assistant/operating-system-full-images/releases/latest | sed 's|/tag/|/download/|') &&
+	image=$(curl --no-progress-meter -fL "${full}/SHA256SUMS" | grep -oE "haos_green-${version}-full-core-[0-9a-z.]+-stable-[0-9a-f]+\.img\.xz$")
+then
+	url="${full}/${image}"
 fi
 
 if [ -b /dev/mmcblk0 ]
@@ -45,6 +58,7 @@ fi
 echo timer > /sys/class/leds/user/trigger
 echo 100 > /sys/class/leds/user/delay_on
 echo 100 > /sys/class/leds/user/delay_off
+echo "Downloading ${url}"
 if curl --no-progress-meter -L "$url" | unxz --stdout | dd of=${device} bs=4M
 then
 	echo "Successfully installed Home Assistant OS, shutting down the system"
