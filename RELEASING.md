@@ -58,7 +58,7 @@ each board. To get the values:
 gh release download release-20261208 --repo NabuCasa/buildroot-installer --dir release-20261208
 cd release-20261208
 for f in *.img.xz; do
-	echo "$f size=$(stat -c %s "$f") sha256=$(sha256sum "$f" | cut -d' ' -f1) extracted=$(xz -dc "$f" | wc -c)"
+	echo "$f size: $(stat -c %s "$f"), digest: \"sha256:$(sha256sum "$f" | cut -d' ' -f1)\", extracted_size: $(xz -dc "$f" | wc -c)"
 done
 ```
 
