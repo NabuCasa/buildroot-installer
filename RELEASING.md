@@ -23,7 +23,8 @@ The example releases on 8 December 2026.
    ```
 
 2. Tag the tip of `main` with today's date and push the tag. Use an
-   annotated tag:
+   annotated tag. The workflow only runs for digits after `release-`, so
+   there is at most one release a day:
 
    ```sh
    git tag -a release-20261208 -m "Release 20261208"
@@ -47,20 +48,13 @@ The example releases on 8 December 2026.
 
 ## After the release
 
-The Home Assistant installer does not use the latest release. It downloads
-the images pinned in
-[`crates/hai-core/src/hardware_installer.rs`](https://github.com/home-assistant/installer/blob/main/crates/hai-core/src/hardware_installer.rs)
-of `home-assistant/installer`. To ship the new images, open a pull request
-there that updates `download_url`, `size`, `digest` and `extracted_size` for
-each board. To get the values:
+Some downstream files pin a specific release instead of using the latest one.
+Open a pull request for each so users get the new images:
 
-```sh
-gh release download release-20261208 --repo NabuCasa/buildroot-installer --dir release-20261208
-cd release-20261208
-for f in *.img.xz; do
-	echo "$f size: $(stat -c %s "$f"), digest: \"sha256:$(sha256sum "$f" | cut -d' ' -f1)\", extracted_size: $(xz -dc "$f" | wc -c)"
-done
-```
+- [`crates/hai-core/src/hardware_installer.rs`](https://github.com/home-assistant/installer/blob/main/crates/hai-core/src/hardware_installer.rs)
+  in `home-assistant/installer` (Green and Yellow)
+- [`rpi-imager-haos.json`](https://github.com/home-assistant/version/blob/master/rpi-imager-haos.json)
+  in `home-assistant/version`, used by Raspberry Pi Imager (Yellow)
 
 If `green_installer_minimal` changed, tell the resellers who refurbish Green
 units which file to use.
@@ -77,8 +71,8 @@ units which file to use.
 
 - **A published release is broken.** Publish a new release with the fix
   instead of replacing the files of the broken one. Never delete a release
-  that `home-assistant/installer` points to: installs would fail to download
-  their image.
+  that a downstream file points to: installs would fail to download their
+  image.
 
 Releases tagged `green-installer-*`, `yellow-installer-*` and
 `yellow-tester-*` come from the old per-board branches and were made by hand.
