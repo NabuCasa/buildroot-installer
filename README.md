@@ -18,3 +18,5 @@ Any buildroot goal runs against a target with `make <target>-<goal>`:
 make <target>-menuconfig
 make <target>-linux-rebuild
 ```
+
+Releases are made by pushing a tag; see [RELEASING.md](RELEASING.md).
