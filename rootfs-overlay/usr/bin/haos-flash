@@ -22,7 +22,15 @@ else
 	channel="https://version.home-assistant.io/stable.json"
 fi
 
-version=$(curl --no-progress-meter -L "${channel}" | jq -r '.hassos.green')
+# The network may not be fully up right after boot: retry on any error
+version=$(curl --fail --no-progress-meter -L \
+	--retry 10 --retry-delay 5 --retry-all-errors "${channel}" \
+	| jq -r '.hassos.green // empty') || version=""
+if [ -z "${version}" ]; then
+	echo "Failed to get Home Assistant OS version from ${channel}, exiting."
+	echo none > /sys/class/leds/yellow:heartbeat/trigger
+	exit 1
+fi
 echo -n "Installing Home Assitant OS ${version} to "
 
 if [ "$1" = "dev" ]; then
@@ -45,7 +53,11 @@ fi
 echo timer > /sys/class/leds/yellow:heartbeat/trigger
 echo 100 > /sys/class/leds/yellow:heartbeat/delay_on
 echo 100 > /sys/class/leds/yellow:heartbeat/delay_off
-if curl --no-progress-meter -L "$url" | unxz --stdout | dd of=${device} bs=4M
+# Fail on HTTP errors instead of passing an error page to unxz. Retry
+# transient errors (incl. 429 rate limits, honoring Retry-After); curl
+# does not retry once data has been written to the pipe.
+if curl --fail --no-progress-meter -L --retry 5 --retry-delay 10 \
+	--retry-connrefused "$url" | unxz --stdout | dd of=${device} bs=4M
 then
 	echo "Successfully installed Home Assistant OS, shutting down the system"
 	echo default-on > /sys/class/leds/yellow:heartbeat/trigger
