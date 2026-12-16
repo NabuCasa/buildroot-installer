@@ -26,7 +26,14 @@ if [ "$2" = "nvme" ] || [ -f /tmp/haos-flash-to-nvme ]; then
 	use_nvme=1
 fi
 
-version=$(curl --no-progress-meter -L "https://version.home-assistant.io/${channel}.json" | jq -r '.hassos.yellow')
+# The network may not be fully up right after boot: retry on any error
+version=$(curl --no-progress-meter -fL --retry 10 --retry-delay 5 --retry-all-errors \
+	"https://version.home-assistant.io/${channel}.json" | jq -r '.hassos.yellow // empty') || version=""
+if [ -z "${version}" ]; then
+	echo "Failed to get the Home Assistant OS version of channel ${channel}, exiting."
+	echo none > /sys/class/leds/led2/trigger
+	exit 1
+fi
 echo -n "Installing Home Assitant OS ${version} to "
 
 if [ "$channel" = "dev" ]; then
@@ -40,9 +47,9 @@ fi
 if [ "$channel" = "stable" ] &&
 	# Pin the latest release once, so a release published meanwhile cannot
 	# make the image download fail
-	full=$(curl --no-progress-meter -fIL -o /dev/null -w '%{url_effective}' \
+	full=$(curl --no-progress-meter --retry 3 -fIL -o /dev/null -w '%{url_effective}' \
 		https://github.com/home-assistant/operating-system-full-images/releases/latest | sed 's|/tag/|/download/|') &&
-	image=$(curl --no-progress-meter -fL "${full}/SHA256SUMS" | grep -oE "haos_yellow-${version}-full-core-[0-9a-z.]+-stable-[0-9a-f]+\.img\.xz$")
+	image=$(curl --no-progress-meter --retry 3 -fL "${full}/SHA256SUMS" | grep -oE "haos_yellow-${version}-full-core-[0-9a-z.]+-stable-[0-9a-f]+\.img\.xz$")
 then
 	url="${full}/${image}"
 fi
@@ -72,7 +79,9 @@ echo timer > /sys/class/leds/led2/trigger
 echo 100 > /sys/class/leds/led2/delay_on
 echo 100 > /sys/class/leds/led2/delay_off
 echo "Downloading ${url}"
-if curl --no-progress-meter -L "$url" | unxz --stdout | dd of=${device} bs=4M
+# Fail on HTTP errors instead of passing an error page to unxz. Retry
+# transient errors (incl. 429); curl does not retry once data was written.
+if curl --no-progress-meter -fL --retry 5 --retry-delay 10 --retry-connrefused "$url" | unxz --stdout | dd of=${device} bs=4M
 then
 	echo "Successfully installed Home Assistant OS, shutting down the system"
 	echo default-on > /sys/class/leds/led2/trigger
